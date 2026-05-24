@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
   "name": "Track Zomato",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Analyze your complete Zomato spending — total spend in INR, order count, top restaurants, and more.",
-  "permissions": ["activeTab", "scripting", "storage"],
+  "permissions": ["activeTab", "scripting", "storage", "tabs"],
   "host_permissions": ["https://www.zomato.com/*"],
   "action": {
     "default_popup": "popup.html",
@@ -16,6 +16,12 @@
   "content_scripts": [
     {
       "matches": ["https://www.zomato.com/*"],
+      "js": ["injected.js"],
+      "world": "MAIN",
+      "run_at": "document_start"
+    },
+    {
+      "matches": ["https://www.zomato.com/*"],
       "js": ["content.js"],
       "run_at": "document_idle"
     }
@@ -23,6 +29,7 @@
   "background": {
     "service_worker": "background.js"
   },
+  "web_accessible_resources": [],
   "icons": {
     "16": "icons/icon16.png",
     "48": "icons/icon48.png",
