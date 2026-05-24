@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Track Zomato</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+
+  <!-- ─── HEADER ─────────────────────────────────── -->
+  <div class="header">
+    <div class="logo">
+      <img src="icons/icon48.png" class="logo-img" alt="">
+      <div>
+        <div class="logo-title">Track Zomato</div>
+        <div class="logo-sub">Spending Analyzer</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─── LANDING VIEW ───────────────────────────── -->
+  <div id="view-landing" class="view">
+    <div class="landing-body">
+      <p class="landing-desc">
+        See your <strong>total spending</strong>, favourite restaurants, order count, and full history — all in one place.
+      </p>
+      <div id="site-note" class="notice notice-warn hidden"></div>
+      <button id="analyze-btn" class="btn-primary">
+        <svg class="btn-svg" viewBox="0 0 20 20" fill="none"><path d="M3 10h14M3 5h14M3 15h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        Analyze My Spending
+      </button>
+      <p class="hint">You must be <strong>logged in</strong> on zomato.com</p>
+    </div>
+  </div>
+
+  <!-- ─── LOADING VIEW ───────────────────────────── -->
+  <div id="view-loading" class="view">
+    <div class="loading-body">
+      <div class="spinner"></div>
+      <div id="loading-text" class="loading-title">Connecting to Zomato…</div>
+      <div class="progress-track">
+        <div id="progress-fill" class="progress-fill" style="width:0%"></div>
+      </div>
+      <div id="loading-sub" class="loading-sub">Fetching your order history — may take a moment</div>
+    </div>
+  </div>
+
+  <!-- ─── ERROR VIEW ─────────────────────────────── -->
+  <div id="view-error" class="view">
+    <div class="error-body">
+      <div class="error-icon">⚠️</div>
+      <p id="error-text" class="error-text"></p>
+      <div class="error-actions">
+        <button id="retry-btn" class="btn-secondary">Try Again</button>
+        <a href="https://www.zomato.com" target="_blank" class="btn-link">Open Zomato ↗</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─── RESULTS VIEW ───────────────────────────── -->
+  <div id="view-results" class="view">
+
+    <!-- Hero Stats -->
+    <div class="hero-stats">
+      <div class="hero-left">
+        <div class="hero-label">Total Spent</div>
+        <div id="stat-total" class="hero-value">₹0</div>
+      </div>
+      <div class="hero-right">
+        <div class="mini-stat">
+          <span class="mini-label">Orders</span>
+          <span id="stat-orders" class="mini-val">0</span>
+        </div>
+        <div class="mini-stat">
+          <span class="mini-label">Avg / Order</span>
+          <span id="stat-avg" class="mini-val">₹0</span>
+        </div>
+        <div class="mini-stat">
+          <span class="mini-label">This Month</span>
+          <span id="stat-month" class="mini-val">₹0</span>
+        </div>
+        <div class="mini-stat">
+          <span class="mini-label">This Year</span>
+          <span id="stat-year" class="mini-val">₹0</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Timeline Row -->
+    <div class="info-row">
+      <div class="info-cell">
+        <span class="info-label">📅 First Order</span>
+        <span id="first-order" class="info-val">—</span>
+      </div>
+      <div class="info-cell">
+        <span class="info-label">🕑 Latest Order</span>
+        <span id="last-order" class="info-val">—</span>
+      </div>
+      <div class="info-cell">
+        <span class="info-label">🍽 Restaurants</span>
+        <span id="rest-count" class="info-val">—</span>
+      </div>
+      <div class="info-cell">
+        <span class="info-label">❌ Cancelled</span>
+        <span id="cancelled-count" class="info-val">—</span>
+      </div>
+    </div>
+
+    <!-- Top by Spend -->
+    <div class="section">
+      <div class="section-title">🏆 Top Restaurants by Spend</div>
+      <div id="top-by-spend"></div>
+    </div>
+
+    <!-- Top by Orders -->
+    <div class="section">
+      <div class="section-title">🔄 Most Ordered From</div>
+      <div id="top-by-orders"></div>
+    </div>
+
+    <!-- Recent Orders -->
+    <div class="section">
+      <div class="section-title">🕐 Recent Orders</div>
+      <div id="recent-orders"></div>
+    </div>
+
+    <!-- Footer -->
+    <div class="results-footer">
+      <span id="last-updated" class="updated-text"></span>
+      <button id="refresh-btn" class="btn-ghost">↻ Refresh</button>
+      <button id="clear-btn" class="btn-ghost btn-red">Clear</button>
+    </div>
+
+  </div><!-- /results -->
+
+  <script src="popup.js"></script>
+</body>
+</html>
