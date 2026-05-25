@@ -47,21 +47,48 @@ async function startAnalysis() {
   setLoading('Opening your Zomato orders page…', 5);
 
   let helperTabId = null;
+  let step = 'init';
+
+  // Global kill switch: setTimeout fires even if a Promise is stuck forever.
+  // It closes the tab and shows a useful error within 40 s no matter what.
+  const killSignal = new Promise((_, reject) => {
+    setTimeout(() => {
+      if (helperTabId) chrome.tabs.remove(helperTabId).catch(() => {});
+      reject(new Error(
+        `Analysis timed out after 40 s (stuck at: ${step}).\n\n` +
+        'Make sure you are logged in to zomato.com, then try again. ' +
+        'If the problem persists, open zomato.com/orders in a normal tab first.'
+      ));
+    }, 40_000);
+  });
 
   try {
+    await Promise.race([_runAnalysis(), killSignal]);
+  } catch (err) {
+    if (helperTabId) chrome.tabs.remove(helperTabId).catch(() => {});
+    showError(err.message || 'An unexpected error occurred. Please try again.');
+  }
+
+  async function _runAnalysis() {
+  try {
     // ── Step 1: open a background tab ────────────────────
+    step = 'opening tab';
     const helperTab = await chrome.tabs.create({ url: ORDERS_URLS[0], active: false });
     helperTabId = helperTab.id;
     setLoading('Waiting for Zomato to load…', 10);
 
-    // ── Step 2: wait for the tab to become ready ──────────
-    await waitForTabReady(helperTabId, 25_000);
+    // ── Step 2: wait for the tab to finish loading ────────
+    step = 'waiting for page load';
+    await waitForTabLoad(helperTabId, 20_000);
+    await sleep(2000); // brief wait for JS hydration
     setLoading('Reading your order history…', 30);
 
     // ── Step 3: ensure content script is responsive ───────
+    step = 'connecting to content script';
     await ensureContentScript(helperTabId);
 
     // ── Step 4: read __NEXT_DATA__ from the page DOM ──────
+    step = 'reading page data';
     const pageResult = await msgWithTimeout(helperTabId, { action: 'getOrdersFromPage' }, 8_000);
 
     let allOrders = [];
@@ -97,6 +124,7 @@ async function startAnalysis() {
       // ── Step 5b: __NEXT_DATA__ had no orders ─────────────
       // Try reading interceptor data captured by injected.js.
       // Use executeScript with a generous timeout to avoid hanging.
+      step = 'reading interceptor data';
       setLoading('No embedded data — reading live API captures…', 50);
 
       const intercepted = await readInterceptorData(helperTabId);
@@ -147,37 +175,53 @@ async function startAnalysis() {
     setLoading('Analysing your spending…', 97);
     await sleep(200);
 
+    step = 'analysing';
     const stats = analyzeOrders(allOrders);
     const lastUpdated = new Date().toISOString();
     await chrome.storage.local.set({ [STORAGE_KEY]: { stats, lastUpdated } });
     showResults(stats, lastUpdated);
+    helperTabId = null; // prevent double-remove in outer catch
 
   } catch (err) {
     if (helperTabId) chrome.tabs.remove(helperTabId).catch(() => {});
-    showError(err.message || 'An unexpected error occurred. Please try again.');
+    helperTabId = null;
+    throw err; // re-throw so outer Promise.race catch handles it
   }
+  } // end _runAnalysis
 }
 
 // ── Tab helpers ───────────────────────────────────────────
 
-// Poll until tab status is 'complete' AND URL is stable for 1.5 s
-async function waitForTabReady(tabId, maxMs) {
-  const deadline = Date.now() + maxMs;
-  let lastUrl = '';
-  let stableMs = 0;
+// Event-based tab-load wait. Uses a real setTimeout (not Promise.race)
+// for the timeout so it always fires even if the Chrome API hangs.
+function waitForTabLoad(tabId, timeoutMs) {
+  return new Promise((resolve, reject) => {
+    let done = false;
 
-  while (Date.now() < deadline) {
-    await sleep(500);
-    const tab = await chrome.tabs.get(tabId).catch(() => null);
-    if (!tab) throw new Error('The helper tab was closed unexpectedly. Please try again.');
+    const finish = (err) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      chrome.tabs.onUpdated.removeListener(onUpdated);
+      err ? reject(err) : resolve();
+    };
 
-    if (tab.url !== lastUrl) { lastUrl = tab.url; stableMs = 0; continue; }
-    if (tab.status !== 'complete') { stableMs = 0; continue; }
+    const timer = setTimeout(
+      () => finish(new Error('Zomato took too long to load (20 s). Check your connection and try again.')),
+      timeoutMs
+    );
 
-    stableMs += 500;
-    if (stableMs >= 1500) return; // stable + complete for 1.5 s
-  }
-  throw new Error('Zomato took too long to load. Check your connection and try again.');
+    function onUpdated(id, info) {
+      if (id === tabId && info.status === 'complete') finish(null);
+    }
+
+    chrome.tabs.onUpdated.addListener(onUpdated);
+
+    // Race: tab may already be complete by the time this runs
+    chrome.tabs.get(tabId).then(tab => {
+      if (tab && tab.status === 'complete') finish(null);
+    }).catch(() => finish(new Error('Helper tab disappeared.')));
+  });
 }
 
 // Ensure content script is alive; inject manually if not
